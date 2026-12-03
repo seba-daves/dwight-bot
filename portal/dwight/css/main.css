@@ -286,6 +286,9 @@
     align-items: center;
     justify-content: flex-start
 }
+.tip-uname .tip-user{
+    margin-right: 0;    /*cancels the global margin: auto, keeps the badge next to the name*/
+}
 .dashboard{
     margin-top: 100px;
     text-align: center;

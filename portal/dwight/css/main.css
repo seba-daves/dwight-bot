@@ -169,6 +169,7 @@
     100%{transform: rotate(360deg);}
 }
 .navbar-right{
+    box-sizing: border-box;   /*padding counts inside the 100%, not on top of it*/
     display: flex;
     align-items: center;
     justify-content: flex-end;

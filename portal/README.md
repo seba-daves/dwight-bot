@@ -13,6 +13,8 @@ dwight/                  → goes in htdocs (e.g. C:\xampp\htdocs\dwight\)
 │                                   CSRF, login rate limits
 ├── api/incls/auth.php   sessions and login: Login(), CheckAuth(), Logout()…
 ├── api/incls/incls.dbh.php   settings: DB (XAMPP defaults), HTTPS mode, debug mode
+├── api/socials/         one file per platform: telegram.php checks Telegram
+│                        IDs/usernames, later lookups and housekeeping
 ├── css/main.css  js/main.js  img/
 setup/                   → keep OUTSIDE htdocs (e.g. C:\xampp\setup\)
 └── dwight.sql           the complete database structure (every table)

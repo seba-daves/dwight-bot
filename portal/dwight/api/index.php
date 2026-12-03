@@ -1,6 +1,7 @@
 <?php
 require "./incls/rateandsecurity.php";   //methods, CSRF, rate limits: checked before every action
 require "./incls/auth.php";              //sessions and login
+require "./socials/telegram.php";        //Telegram IDs and usernames: checks, lookups, housekeeping
 
 $action=CheckRequest();
 

@@ -13,4 +13,4 @@ all of them.
 - **Login:** works.
 - **Not implemented yet:** API-token access (every token is refused) and OTP.
 
-`portal/setup/dwight-schema.sql` is the current database structure.
+`portal/setup/dwight.sql` is the complete database structure.

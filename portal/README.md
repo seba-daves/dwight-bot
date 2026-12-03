@@ -15,18 +15,14 @@ dwight/                  → goes in htdocs (e.g. C:\xampp\htdocs\dwight\)
 ├── api/incls/incls.dbh.php   settings: DB (XAMPP defaults), HTTPS mode, debug mode
 ├── css/main.css  js/main.js  img/
 setup/                   → keep OUTSIDE htdocs (e.g. C:\xampp\setup\)
-├── dwight-schema.sql    the database structure
-├── auth-tables.sql      the `dwight-login-attempts` table
-└── migrations/          changes for databases created with an older version
+└── dwight.sql           the complete database structure (every table)
 webservers.md            production settings for Apache, nginx, Caddy, IIS
 ```
 
 ## Setup (XAMPP)
 
-1. In phpMyAdmin, create the `dwight` database, select it, and run
-   `setup/dwight-schema.sql` (skip it if the tables already exist), then
-   `setup/auth-tables.sql`. If you already had `dwight-login-attempts`, run the
-   files in `setup/migrations/` instead of `auth-tables.sql`.
+1. In phpMyAdmin, create an empty `dwight` database, select it, and run
+   `setup/dwight.sql`. It only creates tables and never drops anything.
 2. Copy `dwight/` into `htdocs` (`C:\xampp\htdocs\dwight\`). Keep `setup/`
    out of `htdocs`, so the SQL files aren't served.
    XAMPP serves plain HTTP, so in `api/incls/incls.dbh.php` set

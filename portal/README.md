@@ -173,6 +173,16 @@ the database only: answers, parameters and URLs use the `UUID` columns. Inside
 PHP, `GetUID()` gives the logged-in admin's internal ID for queries, and
 `GetUUID()` the public one to send out.
 
+**Who is calling, and who else is involved.** For the logged-in admin (session
+or token): `GetUID()`, `GetUUID()`, `GetUsername()`, `GetPrivileges()`. For
+any other admin, by the UUID a request sends: `GetUIDOf($uuid)`,
+`GetUsernameOf($uuid)`, `GetPrivilegesOf($uuid)`, `IsActiveOf($uuid)`, e.g. to
+crosscheck who issued a ban against who is revoking it. They give `NULL` for an
+unknown or malformed UUID. Deactivated admins are still found (so old actions
+keep their author), but `GetPrivilegesOf()` returns `NULL` for them, so a
+permission check never passes thanks to a disabled account. Each admin is read
+from the database once per request.
+
 In `main.js`, build the `formData` as usual and call `CallApi(formData)`
 instead of `fetch`. New protected pages: copy `index.html`
 (`onload="Loader();Verify(true);"`).

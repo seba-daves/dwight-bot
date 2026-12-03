@@ -1,7 +1,8 @@
 <?php
 //Sessions and login verification: who is logged in, and how they get in.
 //Included by api/index.php. The app logic only calls Login(), CheckAuth(),
-//IsAuthorized(), GetUID(), GetUsername() and Logout().
+//IsAuthorized(), GetUID(), GetUUID(), GetUsername(), GetPrivileges(), Logout()
+//and the Get[X]Of($uuid) lookups of other admins.
 
 $SESSION_VERSION=1;           //Bump it to log everyone out
 $SESSION_IDLE_TIMEOUT=7200;   //Seconds without requests before logout (2h)
@@ -156,6 +157,56 @@ function GetUsername(){
     }
     return $_SESSION['dwight_uname'];
 }
+function GetPrivileges(){
+    //Privileges of the logged-in admin. With a session they are reloaded from
+    //the DB at every CheckAuth(), so a change applies from the next request.
+    if($GLOBALS['AUTH_TYPE']=="token"){
+        return $GLOBALS['TOKEN_ADMIN']['Privileges'];
+    }
+    return $_SESSION['dwight_privileges'];
+}
+
+//Lookups of *another* admin by UUID, e.g. to crosscheck an operation that
+//involves more than one admin (who issued a ban vs who is revoking it).
+//They find deactivated admins too, so past actions can still be attributed,
+//but GetPrivilegesOf() returns NULL for them: a deactivated admin has no
+//privileges. Unknown or malformed UUIDs give NULL everywhere.
+function GetAdminOf($uuid){
+    static $cache=[];
+    if(!is_string($uuid) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i',$uuid)){
+        return NULL;
+    }
+    $uuid=strtolower($uuid);
+    if(!array_key_exists($uuid,$cache)){
+        require "./incls/incls.dbh.php";
+        $statement = $conn->prepare("SELECT `ID`,`UUID`,`Username`,`Privileges`,`IsActive` FROM `dwight-admins` WHERE `UUID`= ?;");
+        $statement->bind_param("s",$uuid);
+        $statement->execute();
+        $Res=$statement->get_result();
+        $Row = mysqli_fetch_assoc($Res);
+        $cache[$uuid]=(isset($Row['ID']) && $Row['ID']!="") ? $Row : NULL;
+    }
+    return $cache[$uuid];
+}
+function GetUIDOf($uuid){
+    //Internal ID: only for queries, never send it outside (like GetUID())
+    $Admin=GetAdminOf($uuid);
+    return $Admin===NULL ? NULL : $Admin['ID'];
+}
+function GetUsernameOf($uuid){
+    $Admin=GetAdminOf($uuid);
+    return $Admin===NULL ? NULL : $Admin['Username'];
+}
+function IsActiveOf($uuid){
+    $Admin=GetAdminOf($uuid);
+    return $Admin!==NULL && $Admin['IsActive']==1;
+}
+function GetPrivilegesOf($uuid){
+    if(!IsActiveOf($uuid)){
+        return NULL;
+    }
+    return GetAdminOf($uuid)['Privileges'];
+}
 function GetBearerToken(){
     //Apache sometimes hides the Authorization header from PHP: api/.htaccess passes it on
     $header="";
@@ -176,7 +227,8 @@ function CheckApiToken($token){
     // - store only hash("sha256",$token), never the token itself
     // - look up the hash (not revoked, admin still IsActive=1)
     // - on success fill $GLOBALS['TOKEN_ADMIN'] with the admin row (ID, UUID, Username, Privileges)
-    //   and return TRUE: GetUID(), GetUsername() and IsAuthorized() already use it
+    //   and return TRUE: GetUID(), GetUUID(), GetUsername(), GetPrivileges() and
+    //   IsAuthorized() already use it
     $GLOBALS['TOKEN_ADMIN']=NULL;
     return FALSE;
 }

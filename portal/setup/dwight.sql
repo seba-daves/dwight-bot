@@ -13,8 +13,7 @@
 --   dwight-bans / -mutes / -warns   sanctions, same structure
 --
 -- Sanction scope: G global, P every place on one platform (Platform set), L one group.
--- Redaction (GDPR): Redacted/RedactionReason/RedactedAt; an erased account with
--- sanctions still active keeps only TelegramUIDHash (HMAC-SHA256, key outside the DB).
+-- Redaction (GDPR): Redacted/RedactionReason/RedactedAt.
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
@@ -170,22 +169,19 @@ CREATE TABLE `dwight-overseen-users` (
   `Redacted` tinyint(1) NOT NULL DEFAULT 0,
   `RedactionReason` text DEFAULT NULL,
   `RedactedAt` timestamp NULL DEFAULT NULL,
-  `TelegramUID` bigint(20) DEFAULT NULL,
+  `TelegramUID` bigint(20) NOT NULL,
   `TelegramAtUsername` text DEFAULT NULL,
-  `TelegramUIDHash` char(64) DEFAULT NULL COMMENT 'HMAC-SHA256 of TelegramUID, kept instead of it after redaction',
   `PseudoID` int(11) DEFAULT NULL COMMENT 'The pseudo user (person) this account belongs to, if linked',
   `IsPseudo` tinyint(1) GENERATED ALWAYS AS (`PseudoID` is not null) VIRTUAL,
   `PseudoLinkedBy` int(11) DEFAULT NULL COMMENT 'Admin who linked it (the Dwight row for automations)',
   `PseudoLinkedAt` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`ID`),
   UNIQUE KEY `TelegramUID` (`TelegramUID`),
-  UNIQUE KEY `TelegramUIDHash` (`TelegramUIDHash`),
   UNIQUE KEY `dwight-overseen-user-uuid` (`UUID`) USING HASH,
   KEY `PseudoID` (`PseudoID`),
   KEY `PseudoLinkedBy` (`PseudoLinkedBy`),
   CONSTRAINT `dwight-overseen-users_ibfk_1` FOREIGN KEY (`PseudoID`) REFERENCES `dwight-pseudo-users` (`ID`),
-  CONSTRAINT `dwight-overseen-users_ibfk_2` FOREIGN KEY (`PseudoLinkedBy`) REFERENCES `dwight-admins` (`ID`),
-  CONSTRAINT `overseen-user-has-id` CHECK (`TelegramUID` is not null or `TelegramUIDHash` is not null)
+  CONSTRAINT `dwight-overseen-users_ibfk_2` FOREIGN KEY (`PseudoLinkedBy`) REFERENCES `dwight-admins` (`ID`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `dwight-pseudo-users` (

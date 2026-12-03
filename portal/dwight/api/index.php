@@ -36,7 +36,7 @@ switch ($action){
         //Works for both a logged-in admin and an API token: handy to test the bot's token
         if(IsAuthorized()){
             $json=[];
-            $json["uid"]=GetUID();
+            $json["uuid"]=GetUUID();
             $json["username"]=GetUsername();
             $json["authType"]=$GLOBALS['AUTH_TYPE'];
             SendJSON($json);
@@ -45,7 +45,9 @@ switch ($action){
         }
         break;
     //Add the portal's actions here. CSRF is already checked by CheckRequest(),
-    //so each action only checks that the caller is logged in:
+    //so each action only checks that the caller is logged in.
+    //Never send internal IDs (the ID columns) outside: use the UUID columns
+    //in every answer, and accept UUIDs as parameters.
     //case "get-bans":
     //    if(IsAuthorized()){
     //        require "./incls/incls.dbh.php";

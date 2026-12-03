@@ -132,11 +132,20 @@ function IsAuthorized(){
     return CheckAuth();
 }
 function GetUID(){
+    //Internal ID: only for queries. Never send it outside (JSON, URLs, logs
+    //shown to users): use GetUUID() for anything that leaves the server.
     if($GLOBALS['AUTH_TYPE']=="token"){
         return $GLOBALS['TOKEN_ADMIN']['ID'];
     }
     $UID=$_SESSION['dwight_uid'];
     return $UID;
+}
+function GetUUID(){
+    //Public identifier of the logged-in admin: the one to send outside
+    if($GLOBALS['AUTH_TYPE']=="token"){
+        return $GLOBALS['TOKEN_ADMIN']['UUID'];
+    }
+    return $_SESSION['dwight_uuid'];
 }
 function GetUsername(){
     if($GLOBALS['AUTH_TYPE']=="token"){
@@ -163,7 +172,7 @@ function CheckApiToken($token){
     // - add a `dwight-api-tokens` table (AdminID, TokenHash, Name, CreatedAt, LastUsedAt, RevokedAt)
     // - store only hash("sha256",$token), never the token itself
     // - look up the hash (not revoked, admin still IsActive=1)
-    // - on success fill $GLOBALS['TOKEN_ADMIN'] with the admin row (ID, Username, Privileges)
+    // - on success fill $GLOBALS['TOKEN_ADMIN'] with the admin row (ID, UUID, Username, Privileges)
     //   and return TRUE: GetUID(), GetUsername() and IsAuthorized() already use it
     $GLOBALS['TOKEN_ADMIN']=NULL;
     return FALSE;

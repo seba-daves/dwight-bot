@@ -31,16 +31,20 @@ webservers.md            production settings for Apache, nginx, Caddy, IIS
    While developing, `$DEBUG_MODE = TRUE;` shows the real PHP error instead of
    just "Server Error", and turns the CSRF check off so you can call the API
    with curl or Postman without a token.
-3. There's no user creation yet. To test, make a hash from the command line
-   (`C:\xampp\php\php.exe` if `php` isn't on your PATH):
+3. There's no user creation yet. To test, make a hash and a random UUID from the
+   command line (`C:\xampp\php\php.exe` if `php` isn't on your PATH):
    ```
    php -r "echo password_hash('your-password', PASSWORD_DEFAULT);"
+   php -r "$d=random_bytes(16); $d[6]=chr(ord($d[6])&0x0f|0x40); $d[8]=chr(ord($d[8])&0x3f|0x80); echo vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($d),4));"
    ```
-   and insert the admin in phpMyAdmin, pasting the hash:
+   and insert the admin in phpMyAdmin, pasting both:
    ```sql
    INSERT INTO `dwight-admins` (`UUID`,`Username`,`Hash`,`Privileges`,`IsActive`)
-   VALUES (UUID(), 'yourname', '$2y$10$...', 'A', 1);
+   VALUES ('the-uuid', 'yourname', '$2y$10$...', 'A', 1);
    ```
+   Don't use MariaDB's `UUID()`: it makes version-1 UUIDs, built from the time
+   and the server's network card address, and nearly consecutive. UUIDs are the
+   public identifiers, so they must be random (version 4, as above).
    An account with `Hash` = `''` (like the Dwight bot account) can never log in.
 4. Open `http://localhost/dwight/login.html`.
 
@@ -161,12 +165,17 @@ case "get-bans":
     break;
 ```
 
+**Never expose internal IDs.** The `ID` columns are auto-increment numbers for
+the database only: answers, parameters and URLs use the `UUID` columns. Inside
+PHP, `GetUID()` gives the logged-in admin's internal ID for queries, and
+`GetUUID()` the public one to send out.
+
 In `main.js`, build the `formData` as usual and call `CallApi(formData)`
 instead of `fetch`. New protected pages: copy `index.html`
 (`onload="Loader();Verify(true);"`).
 
-`whoami` is an example action that works both ways: it returns who you are and
-whether you came through a session or a token.
+`whoami` is an example action that works both ways: it returns who you are
+(UUID and username) and whether you came through a session or a token.
 
 OTP (`UsesOTP`/`OTPCode`) isn't used yet: it goes in the `login` case, after
 `password_verify`.

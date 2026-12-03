@@ -127,6 +127,11 @@ function GetUserData(){
     if (json.responseType === "Data" && json.responseCode === "0") {
         let privi=document.getElementById("user-type");
         if(privi){
+            if(json.responseData.privileges && json.responseData.privileges.includes("M")){
+                privi.innerText="Moderator";
+                privi.classList.add("type-moderator");
+                privi.title="Moderator";
+            }
             if(json.responseData.privileges && json.responseData.privileges.includes("A")){
                 privi.innerText="Administrator";
                 privi.classList.add("type-admin");

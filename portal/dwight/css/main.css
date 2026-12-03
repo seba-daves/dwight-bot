@@ -279,7 +279,11 @@
 }
 .type-admin{
     border: 0.5px solid #f5e22d;
-    background-color: #f5f3e2ab;
+    background-color: #f3eba1ab;
+}
+.type-moderator{
+    border: 0.5px solid #f52d2d;
+    background-color: #f38b8bab;
 }
 .tip-uname{
     display: flex;

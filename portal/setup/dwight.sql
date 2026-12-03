@@ -169,7 +169,7 @@ CREATE TABLE `dwight-overseen-users` (
   `Redacted` tinyint(1) NOT NULL DEFAULT 0,
   `RedactionReason` text DEFAULT NULL,
   `RedactedAt` timestamp NULL DEFAULT NULL,
-  `TelegramUID` bigint(20) NOT NULL,
+  `TelegramUID` bigint(20) DEFAULT NULL,
   `TelegramAtUsername` text DEFAULT NULL,
   `PseudoID` int(11) DEFAULT NULL COMMENT 'The pseudo user (person) this account belongs to, if linked',
   `IsPseudo` tinyint(1) GENERATED ALWAYS AS (`PseudoID` is not null) VIRTUAL,

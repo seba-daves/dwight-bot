@@ -57,6 +57,27 @@ function StopLoad(){
     document.getElementsByClassName("page-wrap")[0].style.display="unset";
     document.getElementById("loader").style.display="none";
 }
+function Show(element) {
+    //Opens or closes a flyout (e.g. the user flyout under the account icon)
+    let pointer = document.getElementById(element);
+    if (pointer.hasAttribute("hidden")) {
+        pointer.removeAttribute("hidden");
+        pointer.style.visibility="visible";
+        return true;
+    } else {
+        if(element=="user-tip"){
+            pointer.classList.add("user-tip-close");
+            setTimeout(function() {
+                pointer.setAttribute("hidden", "");
+                pointer.style.visibility="hidden";
+                pointer.classList.remove("user-tip-close");
+            }, 190);
+        }else{
+            pointer.setAttribute("hidden", "");
+            pointer.style.visibility="hidden";
+        }
+    }
+}
 function GetSession(){
     //Gets the CSRF token, and skips the login page if you're already logged in
     const formData = new URLSearchParams();

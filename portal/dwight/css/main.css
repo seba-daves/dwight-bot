@@ -178,8 +178,92 @@
 .navbar-title{
     font-size: 14pt;
 }
-.navbar-user{
+.account-icon{
     margin: 0;
+    padding: 5px;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+}
+.account-icon:active{
+    box-shadow: 0px -7px 45px -23px rgba(0,0,0,0.75);
+}
+.user-tip{
+    z-index: 13;
+    overflow: hidden;
+    position: fixed;
+    right: 0px;
+    border-radius: calc(8 * 1px);
+    margin-right: 5px;
+    margin-top: 75px;     /*just below the navbar*/
+    min-width: 150px;
+    max-width: 200px;
+    background: #ffff;
+    box-shadow: 0 0 2px rgba(0, 0, 0, 0.2), 0 calc(32 * 0.5px) calc((32 * 1px)) rgba(0, 0, 0, 0.24);
+    animation: tip-flyout 0.2s ease-in-out;
+}
+.user-tip-close{
+    animation: tip-flyhide 0.2s ease-in-out;
+}
+.tip-item{
+    max-width: 190px;
+    overflow: hidden;
+    min-width: 95%;
+    margin-top: 3px;
+    float: left;
+    margin-left: 2.5%;
+    margin-right: 2.5%;
+    margin-bottom: 2px;
+    transition-duration: 1s;
+    border-radius: calc(8 * 1px);
+}
+@keyframes tip-flyout {
+    0%{transform: translateX(100%);}
+    100%{transform: translateX(0%);}
+}
+@keyframes tip-flyhide {
+    0%{transform: translateX(0%);}
+    100%{transform: translateX(100%);}
+}
+.tip-item-inside{
+    overflow: hidden;
+    user-select: none;
+    margin-left: 5px;
+    margin-top: 5px;
+    margin-bottom: 5px;
+    cursor: default;
+}
+.tip-item:hover{
+    transition-duration: 1s;
+    border-radius: calc(8 * 1px);
+    background: #f3f3f3;
+}
+.xtra-top{
+    margin-top: 6px;
+}
+.xtra-bottom{
+    margin-bottom: 6px;
+}
+.tip-noshadow:hover{
+    transition-duration: 1s;
+    background: #ffff;
+}
+.tip-user{
+    font-weight: bold;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tip-clickable{
+    cursor: pointer;
+}
+.tip-split{
+    clear: both;
+    width: 90%;
+    border: none;
+    border-top: 1px solid #e5e5e5;
+    margin-top: 0px;
+    margin-bottom: 0px;
 }
 .dashboard{
     margin-top: 100px;

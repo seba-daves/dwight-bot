@@ -110,13 +110,38 @@ function Verify(loginFeeback=false){
         if(userLabel){
             userLabel.textContent=json.result.username;
         }
-        StopLoad();
     } else {
         parent.location='./login.html'+addParam;
     }
     })
     .catch(error => {
         parent.location='./login.html'+addParam;
+    });
+}
+function GetUserData(){
+    const formData = new URLSearchParams();
+    formData.append("action", "whoami");
+
+    CallApi(formData)
+    .then(json => {
+    if (json.responseType === "Data" && json.responseCode === "0") {
+        let privi=document.getElementById("user-type");
+        if(privi){
+            if(json.responseData.privileges && json.responseData.privileges.includes("A")){
+                privi.innerText="Administrator";
+                privi.classList.add("type-admin");
+                privi.title="Admin";
+            }
+            if(json.responseData.privileges && json.responseData.privileges.includes("S")){
+                privi.innerText="Superuser";
+                privi.classList.add("type-super");
+                privi.title="Superuser";
+            }
+        }
+    }
+    })
+    .catch(error => {
+        console.log(error);
     });
 }
 function Logout(){

@@ -38,6 +38,7 @@ switch ($action){
             $json=[];
             $json["uuid"]=GetUUID();
             $json["username"]=GetUsername();
+            $json["privileges"]=GetPrivileges();
             $json["authType"]=$GLOBALS['AUTH_TYPE'];
             SendJSON($json);
         }else{

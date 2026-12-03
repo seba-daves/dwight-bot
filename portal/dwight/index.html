@@ -8,7 +8,7 @@
         <title>Dwight</title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
     </head>
-    <body onload="Loader();Verify(true);">
+    <body onload="Loader();Verify(true);GetUserData();StopLoad();">
         <div class="toaster" id="toaster">
         </div>
         <div id="loader" class="load-back">
@@ -23,10 +23,12 @@
         </div>
         <div class="page-wrap">
             <div class="user-tip" id="user-tip" hidden>
-                <div class="tip-item tip-noshadow">
+                <div class="tip-item tip-noshadow tip-uname">
                     <p id="current-user" class="xtra-top tip-item-inside tip-user">
                         User Info
                     </p>
+                    <i class="user-type-i" id="user-type">
+                    </i>
                 </div>
                 <hr class="tip-split">
                 <div class="tip-item xtra-bottom">

@@ -265,6 +265,27 @@
     margin-top: 0px;
     margin-bottom: 0px;
 }
+.user-type-i{
+    font-size: 5pt;
+    border-radius: 5px;
+    padding: 1.3px;
+    vertical-align: middle;
+    margin-left: 4pt;
+    display: inline-block;
+}
+.type-super{
+    border: 0.5px solid #28dd3e;
+    background-color: #e2fae2ab;
+}
+.type-admin{
+    border: 0.5px solid #f5e22d;
+    background-color: #f5f3e2ab;
+}
+.tip-uname{
+    display: flex;
+    align-items: center;
+    justify-content: flex-start
+}
 .dashboard{
     margin-top: 100px;
     text-align: center;

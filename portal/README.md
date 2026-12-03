@@ -125,6 +125,9 @@ it keep forcing HTTPS until it expires.
   `$SESSION_MAX_AGE` at the top of `api/incls/auth.php`).
 - Login errors are shown to the user as toasts.
 - An account with an empty `Hash` (the bot) can never log in.
+- A session belongs to one admin, by ID and UUID. It ends on the next request
+  if that admin is deactivated or deleted, gets a new UUID or username, or has
+  its `Hash` emptied.
 
 ## How requests are checked
 

@@ -90,20 +90,23 @@ function CheckAuth(){
         Logout();
         return FALSE;
     }else{
-        if(isset($_SESSION['dwight_uid']) && isset($_SESSION['dwight_uname']) && isset($_SESSION['dwight_logintime']) && isset($_SESSION['dwight_lastseen'])){
+        if(isset($_SESSION['dwight_uid']) && isset($_SESSION['dwight_uuid']) && isset($_SESSION['dwight_uname']) && isset($_SESSION['dwight_logintime']) && isset($_SESSION['dwight_lastseen'])){
             $now=time();
             if($now-$_SESSION['dwight_lastseen']>$GLOBALS['SESSION_IDLE_TIMEOUT'] || $now-$_SESSION['dwight_logintime']>$GLOBALS['SESSION_MAX_AGE']){
                 Logout();
                 return FALSE;
             }
             require "./incls/incls.dbh.php";
-            $statement = $conn->prepare("SELECT * FROM `dwight-admins` WHERE `ID`= ? AND `IsActive`= 1;");
-            $statement->bind_param("i",$_SESSION['dwight_uid']);
+            //The session belongs to the admin with this ID *and* this UUID. If that admin
+            //no longer exists, was deactivated, got a new UUID or can no longer log in
+            //(empty Hash), there's no one for this session to belong to: log out.
+            $statement = $conn->prepare("SELECT * FROM `dwight-admins` WHERE `ID`= ? AND `UUID`= ? AND `IsActive`= 1;");
+            $statement->bind_param("is",$_SESSION['dwight_uid'],$_SESSION['dwight_uuid']);
             $statement->execute();
             $Res=$statement->get_result();
             $Row = mysqli_fetch_assoc($Res);
 
-            //Still active, same username and still allowed to log in?
+            //Same username too?
             if(isset($Row['ID']) && $Row['ID']!="" && $Row['Hash']!=""){
                 if($Row['Username']==$_SESSION['dwight_uname']){
                     $_SESSION['dwight_privileges']=$Row['Privileges'];

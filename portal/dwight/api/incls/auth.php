@@ -165,6 +165,28 @@ function GetPrivileges(){
     }
     return $_SESSION['dwight_privileges'];
 }
+function ACLevaluation($privileges,$required){
+    switch($required){
+        case "M":
+            if($privileges==="A" || $privileges==="M" || $privileges==="S"){
+                return TRUE;
+            }else{
+                return FALSE;
+            }
+        case "A":
+            if($privileges==="A" || $privileges==="S"){
+                return TRUE;
+            }else{
+                return FALSE;
+            }
+        case "S":
+            if($privileges==="S"){
+                return TRUE;
+            }else{
+                return FALSE;
+            }
+    }
+}
 
 //Lookups of *another* admin by UUID, e.g. to crosscheck an operation that
 //involves more than one admin (who issued a ban vs who is revoking it).

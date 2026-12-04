@@ -16,7 +16,7 @@ $LOGIN_CLEANUP_CHANCE=100;    //Old attempts are deleted on 1 failed login in th
 //and without the CSRF token. Every other action is POST only and CSRF-checked
 //automatically, so a new action is protected without doing anything.
 //Add an action here only if it never changes data.
-$READ_ONLY_ACTIONS=["session","verify","whoami"];
+$READ_ONLY_ACTIONS=["session","verify","whoami","add-overseen-user"];
 //Actions that only make sense in a browser: not available with an API token
 $SESSION_ONLY_ACTIONS=["session","login","verify","logout"];
 

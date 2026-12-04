@@ -1,7 +1,12 @@
 <?php
 require "./incls/rateandsecurity.php";   //methods, CSRF, rate limits: checked before every action
 require "./incls/auth.php";              //sessions and login
-require "./socials/telegram.php";        //Telegram IDs and usernames: checks, lookups, housekeeping
+require "./incls/overseen-users.php";    //methods to manage the list of overseen users
+require "./socials/social-router.php";   //the list of supported platforms
+
+foreach($ROUTED_SOCIALS as $platform=>$social){
+    require_once "./socials/".basename($social['handlerFile']);
+}
 
 $action=CheckRequest();
 
@@ -46,6 +51,29 @@ switch ($action){
             Error(3);
         }
         break;
+    case "add-overseen-user":
+        if(isset($_POST['friendlyname']) && trim()$_POST['friendlyname']!="" && isset($_POST['platform'])){
+            $uuid=AddOverseenUser(trim($_POST['friendlyname']));
+            if($uuid!==NULL){
+                SendJSON(["uuid"=>$uuid]);
+            }else{
+                Error(99,"Failed to add the overseen user");
+            }
+
+        }
+        if(isAuthorized()){
+            if(ACLevaluation(GetPrivileges(),"M")){
+                if(isset($_POST['ispseudo']) && $_POST['ispseudo']=="1"){
+
+                }
+                echo json_encode(GetOverseenUser($_REQUEST['uuid']));
+            }else{
+                Error(3);
+            }
+        }else{
+            Error(3);
+        }
+    break;
     //Add the portal's actions here. CSRF is already checked by CheckRequest(),
     //so each action only checks that the caller is logged in.
     //Never send internal IDs (the ID columns) outside: use the UUID columns

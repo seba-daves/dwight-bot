@@ -48,29 +48,44 @@ switch ($action){
         }
         break;
     case "add-overseen-user":
-        $pseudo=NULL;
-        if(isAuthorized()){
+        //Adds a user of one platform. Fields: friendlyname, platform, the
+        //platform's own fields (Telegram: uid, username) and, to link it to a
+        //person behind several accounts, pseudouuid. Answers with the new UUID.
+        if(IsAuthorized()){
             if(ACLevaluation(GetPrivileges(),"M")){
-                if(isset($_POST['ispseudo']) && $_POST['ispseudo']=="1"){
-                    if(isset($_POST['pseduouuid']) && $_POST['pseduouuid']!=""){
-                        $pseudo=GetPseudo($_POST['pseduouuid']);
-                        if($pseudo==NULL){
-                            Error(8,"Pseudo user not found");
-                            exit;
-                        }
-                    }else{
-                        Error(7,"Missing pseudo UUID");
-                        exit;
+                if(isset($_POST['friendlyname']) && is_string($_POST['friendlyname']) && trim($_POST['friendlyname'])!="" && mb_strlen(trim($_POST['friendlyname']))<=128 && isset($_POST['platform']) && USIIsSupportedPlatform($_POST['platform'])){
+                    $fields=USICompileUserFields($_POST['platform'],$_POST);
+                    if($fields===NULL){
+                        Error(7,"Missing or invalid ".$ROUTED_SOCIALS[$_POST['platform']]['name']." fields");
                     }
+                    $pseudo=NULL;
+                    if(isset($_POST['pseudouuid']) && $_POST['pseudouuid']!==""){
+                        $pseudo=GetPseudo($_POST['pseudouuid']);
+                        if($pseudo===NULL){
+                            Error(8,"Pseudo user not found");
+                        }
+                        if($pseudo['MergedInto']!==NULL){
+                            Error(7,"This pseudo user was merged into another one: link to that one");
+                        }
+                        if($pseudo['Redacted']==1){
+                            Error(7,"This pseudo user was redacted");
+                        }
+                    }
+                    $uuid=AddOverseenUser(trim($_POST['friendlyname']),$fields,$pseudo);
+                    if($uuid===NULL){
+                        Error(9,"This account is already an overseen user");
+                    }
+                    SendJSON(["uuid"=>$uuid]);
+                }else{
+                    Error(1);
                 }
-                echo json_encode(GetOverseenUser($_REQUEST['uuid']));
             }else{
                 Error(3);
             }
         }else{
             Error(3);
         }
-    break;
+        break;
     //Add the portal's actions here. CSRF is already checked by CheckRequest(),
     //so each action only checks that the caller is logged in.
     //Never send internal IDs (the ID columns) outside: use the UUID columns
@@ -137,6 +152,11 @@ function Error($error_id, $error_comment=""){
         case 8:
             $httpCode=404;
             $message="Entity Not Found";
+        break;
+        case 9:
+            $httpCode=409;
+            $message="Already Exists";
+        break;
         case 99:
             $httpCode=500;
             $message="Server Error";

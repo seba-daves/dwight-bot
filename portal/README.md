@@ -13,8 +13,11 @@ dwight/                  → goes in htdocs (e.g. C:\xampp\htdocs\dwight\)
 │                                   CSRF, login rate limits
 ├── api/incls/auth.php   sessions and login: Login(), CheckAuth(), Logout()…
 ├── api/incls/incls.dbh.php   settings: DB (XAMPP defaults), HTTPS mode, debug mode
-├── api/socials/         one file per platform (support.md: how to add one): telegram.php checks Telegram
-│                        IDs/usernames, later lookups and housekeeping
+├── api/incls/overseen-users.php   reading and adding overseen users
+├── api/socials/social-router.php  the USI: supported platforms, and the lookups
+│                                   and checks that work the same for all of them
+├── api/socials/telegram.php       Telegram's fields and checks (no DB access)
+├── api/socials/support.md         how to add another platform
 ├── css/main.css  js/main.js  img/
 setup/                   → keep OUTSIDE htdocs (e.g. C:\xampp\setup\)
 └── dwight.sql           the complete database structure (every table)
@@ -184,6 +187,39 @@ unknown or malformed UUID. Deactivated admins are still found (so old actions
 keep their author), but `GetPrivilegesOf()` returns `NULL` for them, so a
 permission check never passes thanks to a disabled account. Each admin is read
 from the database once per request.
+
+**Privileges.** `ACLevaluation(GetPrivileges(),"M")` checks the caller reaches
+a level: S (superuser) > A (admin) > M (moderator). Unknown levels never pass.
+
+**Platform data goes through the USI** (`socials/social-router.php`), never to
+a platform's file directly:
+
+| Function | Gives |
+|---|---|
+| `USIIsSupportedPlatform($platform)` | TRUE/FALSE |
+| `USIIsValidIdentifier($platform,$id)` | TRUE/FALSE |
+| `USIGetUserBySocialIdentifier($platform,$id)` | `UUID`, `FriendlyName`, `Redacted`, or `NULL` |
+| `USICompileUserFields($platform,$_POST)` | `[column=>value]` ready to store, or `NULL` |
+
+Check the platform and the identifier first (answer `Error(1)`/`Error(7)`),
+then `NULL` from the lookup simply means "not found". `add-overseen-user` is a
+complete example. New IDs: `NewUUID()`; checking one: `IsUUID()`.
+
+**Response codes** (`Error()` in `index.php`):
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| 0 | 400 | Unspecified Action |
+| 1 | 400 | Incomplete Request |
+| 2 | 401 | Wrong Credentials |
+| 3 | 401 | Not Authorized (not logged in, or privileges too low) |
+| 4 | 405 | Method Not Allowed |
+| 5 | 403 | Invalid CSRF Token |
+| 6 | 429 | Too Many Attempts |
+| 7 | 400 | Bad Request (present but invalid, with a comment saying what) |
+| 8 | 404 | Entity Not Found |
+| 9 | 409 | Already Exists |
+| 99 | 500 | Server Error |
 
 In `main.js`, build the `formData` as usual and call `CallApi(formData)`
 instead of `fetch`. New protected pages: copy `index.html`

@@ -16,7 +16,7 @@ $LOGIN_CLEANUP_CHANCE=100;    //Old attempts are deleted on 1 failed login in th
 //and without the CSRF token. Every other action is POST only and CSRF-checked
 //automatically, so a new action is protected without doing anything.
 //Add an action here only if it never changes data.
-$READ_ONLY_ACTIONS=["session","verify","whoami","add-overseen-user"];
+$READ_ONLY_ACTIONS=["session","verify","whoami"];
 //Actions that only make sense in a browser: not available with an API token
 $SESSION_ONLY_ACTIONS=["session","login","verify","logout"];
 
@@ -145,4 +145,17 @@ function ClearFailedAttempts($username){
     $statement = $conn->prepare("DELETE FROM `dwight-login-attempts` WHERE `Username`= ?;");
     $statement->bind_param("s",$username);
     $statement->execute();
+}
+
+//---- UUIDs: the only IDs that leave the server ----
+function IsUUID($value){
+    return is_string($value) && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i',$value)===1;
+}
+function NewUUID(){
+    //Random version 4 UUID. Not MariaDB's UUID(): that makes version 1 ones,
+    //built from the time and the server's network card, and nearly consecutive.
+    $bytes=random_bytes(16);
+    $bytes[6]=chr(ord($bytes[6]) & 0x0f | 0x40);
+    $bytes[8]=chr(ord($bytes[8]) & 0x3f | 0x80);
+    return vsprintf('%s%s-%s-%s-%s-%s%s%s',str_split(bin2hex($bytes),4));
 }

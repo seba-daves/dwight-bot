@@ -2,20 +2,22 @@
 //Unified Social Interface (USI): the list of supported platforms, and the
 //functions that work the same way for all of them. Platform files only check
 //and normalize their own values; every query on shared tables is done here.
+//How to add a platform: support.md
 
 $ROUTED_SOCIALS=array(
     "telegram"=>array(
         "name"=>"Telegram",
         "handlerFile"=>"telegram.php",
         "namespace"=>"Dwight\\Telegram",
-        "identifierColumn"=>"TelegramUID"       //in dwight-overseen-users
+        "identifierColumn"=>"TelegramUID",      //in dwight-overseen-users: what a user is looked up by
+        "columnPrefix"=>"Telegram"              //the platform may only write columns starting with this
     )
 );
 
 foreach($ROUTED_SOCIALS as $platform=>$social){
     //A typo in a column name must fail here, not end up in a query
-    if(!preg_match('/^[A-Za-z0-9]+$/',$social['identifierColumn'])){
-        throw new Exception("Invalid identifierColumn for ".$platform);
+    if(!preg_match('/^[A-Za-z0-9]+$/',$social['identifierColumn']) || !preg_match('/^[A-Za-z0-9]+$/',$social['columnPrefix'])){
+        throw new Exception("Invalid identifierColumn or columnPrefix for ".$platform);
     }
     require_once __DIR__."/".basename($social['handlerFile']);
 }
@@ -23,12 +25,19 @@ foreach($ROUTED_SOCIALS as $platform=>$social){
 function USIIsSupportedPlatform($platform){
     return is_string($platform) && isset($GLOBALS['ROUTED_SOCIALS'][$platform]);
 }
+function USIPlatformFunction($platform,$function){
+    //The full name of a platform's function, e.g. "Dwight\Telegram\NormalizeSocialUID".
+    //$function is always a fixed name written in this file, never request data.
+    return $GLOBALS['ROUTED_SOCIALS'][$platform]['namespace']."\\".$function;
+}
+
+//---- Identifiers ----
 function USINormalizeIdentifier($platform,$identifier){
     //The identifier as stored in the DB, or NULL if the platform or the identifier isn't valid
     if(!USIIsSupportedPlatform($platform)){
         return NULL;
     }
-    $function=$GLOBALS['ROUTED_SOCIALS'][$platform]['namespace']."\\NormalizeSocialUID";
+    $function=USIPlatformFunction($platform,"NormalizeSocialUID");
     return $function($identifier);
 }
 function USIIsValidIdentifier($platform,$identifier){
@@ -43,7 +52,7 @@ function USIGetUserBySocialIdentifier($platform,$identifier){
     }else{
         $column=$GLOBALS['ROUTED_SOCIALS'][$platform]['identifierColumn'];
         require "./incls/incls.dbh.php";
-        $statement = $conn->prepare("SELECT * FROM `dwight-overseen-users` WHERE `".$column."`= ?;");
+        $statement = $conn->prepare("SELECT `UUID`,`FriendlyName`,`Redacted` FROM `dwight-overseen-users` WHERE `".$column."`= ?;");
         $statement->bind_param("s",$identifier);
         $statement->execute();
         $Res=$statement->get_result();
@@ -53,4 +62,55 @@ function USIGetUserBySocialIdentifier($platform,$identifier){
         }
         return NULL;
     }
+}
+
+//---- Fields to add or edit a user ----
+function USIIsAllowedColumn($platform,$column){
+    //A platform may only write its own columns: they start with its columnPrefix
+    //and really exist in dwight-overseen-users. So a platform file can never
+    //target Redacted, PseudoID, UUID...
+    static $existing=NULL;
+    if(!is_string($column) || !preg_match('/^[A-Za-z0-9]+$/',$column)){
+        return FALSE;
+    }
+    if(strpos($column,$GLOBALS['ROUTED_SOCIALS'][$platform]['columnPrefix'])!==0){
+        return FALSE;
+    }
+    if($existing===NULL){
+        require "./incls/incls.dbh.php";
+        $existing=[];
+        $Res=$conn->query("SHOW COLUMNS FROM `dwight-overseen-users`;");
+        while($Row=mysqli_fetch_assoc($Res)){
+            $existing[]=$Row['Field'];
+        }
+    }
+    return in_array($column,$existing,TRUE);
+}
+function USICompileUserFields($platform,$input){
+    //Checks the request against the platform's fields: [column=>value] ready to
+    //store, or NULL if a required field is missing or a field isn't valid.
+    //The identifier column is always among them.
+    if(!USIIsSupportedPlatform($platform) || !is_array($input)){
+        return NULL;
+    }
+    $fields=USIPlatformFunction($platform,"UserFields");
+    $validate=USIPlatformFunction($platform,"ValidateUserField");
+    $compiled=[];
+    foreach($fields() as $field=>$definition){
+        if(!isset($input[$field]) || $input[$field]===""){
+            if($definition['required']){
+                return NULL;
+            }
+            continue;
+        }
+        $value=$validate($field,$input[$field]);
+        if($value===NULL || !USIIsAllowedColumn($platform,$definition['column'])){
+            return NULL;
+        }
+        $compiled[$definition['column']]=$value;
+    }
+    if(!isset($compiled[$GLOBALS['ROUTED_SOCIALS'][$platform]['identifierColumn']])){
+        return NULL;
+    }
+    return $compiled;
 }

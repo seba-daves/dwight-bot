@@ -34,6 +34,9 @@
 
     //The first require opens the connection, the next ones reuse it
     if(!isset($GLOBALS['dwight_conn'])){
+        //DB errors throw (the default from PHP 8.1, set here for older XAMPPs too),
+        //so a failed query never goes on silently
+        mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
         $GLOBALS['dwight_conn'] = new mysqli($dbServername, $dbUsername, $dbPassword, $dbName);
         $GLOBALS['dwight_conn']->set_charset("utf8mb4");
     }

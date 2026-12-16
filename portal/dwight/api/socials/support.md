@@ -1,96 +1,141 @@
 # Supporting another platform
 
-Every platform Dwight moderates (Telegram, and later e.g. Discord or a
-Minecraft server) gets **one file** in this folder: `socials/<platform>.php`.
-It holds the helper functions the API needs to deal with that platform's data
-from the database side: checking and normalizing IDs and usernames, lookups,
-housekeeping. Talking to the platform itself (reading messages, applying bans)
-is the bot's job, not the portal's.
+Every platform Dwight moderates (Telegram, and later e.g. Minecraft or the
+fediverse) has **one file** in this folder, `<platform>.php`, and **one entry**
+in `$ROUTED_SOCIALS` in `social-router.php`.
+
+The split is strict:
+
+- **The platform file describes and checks.** It says which fields a user has
+  on that platform, whether a value is valid, and how it's stored. It never
+  touches the database.
+- **The router (the USI, Unified Social Interface) does everything else**:
+  lookups, inserts, and choosing which columns may be written. Actions call
+  `USI...()` functions and never a platform's file directly.
 
 `telegram.php` is the reference: copy its structure.
 
 ## Steps
 
 1. **Pick the platform name**: lowercase, no spaces, at most 16 characters
-   (the `Platform` column is `varchar(16)`), e.g. `discord`. It's the value
-   stored in `Platform` for Scope P sanctions ("every place on this platform").
-2. **Create `socials/<platform>.php`** (template below).
-3. **Load it** in `api/index.php`, next to the Telegram one:
+   (the `Platform` column is `varchar(16)`), e.g. `minecraft`. It's the key in
+   `$ROUTED_SOCIALS`, what requests send as `platform`, and the value stored in
+   `Platform` for Scope P sanctions ("every place on this platform").
+2. **Add the columns** to `setup/dwight.sql` (see below), and write the
+   `ALTER TABLE` for databases that already exist.
+3. **Create `<platform>.php`** (template below).
+4. **Add the entry** to `$ROUTED_SOCIALS`:
    ```php
-   require "./socials/discord.php";         //Discord IDs and usernames: checks, lookups, housekeeping
+   "minecraft"=>array(
+       "name"=>"Minecraft",                    //shown to people
+       "handlerFile"=>"minecraft.php",
+       "namespace"=>"Dwight\\Minecraft",       //the file's namespace
+       "identifierColumn"=>"MinecraftUID",     //what a user is looked up by
+       "columnPrefix"=>"Minecraft"             //the file may only write columns starting with this
+   )
    ```
-4. **Add the columns** the platform needs (see below) to `setup/dwight.sql`,
-   and write the `ALTER TABLE` for databases that already exist.
-5. **Test** every check with valid and invalid values (see the checklist).
+   The router loads the file by itself: nothing to add to `index.php`.
+5. **Test** every check (see the checklist).
 
-## Naming
+## The identifier
 
-Prefix everything with the platform name, so functions of different platforms
-never clash and it's clear which one you're calling:
+Each platform has **one identifier**: one value, in one unique column, that
+tells which account it is. It must **never change and never be reused** by
+someone else, or a ban could follow it onto a different person.
 
-| What | Name | Returns |
-|---|---|---|
-| Platform name | `$<PLATFORM>_PLATFORM` | `"discord"` |
-| Check | `Is<Platform><Thing>($value)` | `TRUE` / `FALSE` |
-| Normalize for the DB | `Normalize<Platform><Thing>($value)` | the stored form, or `NULL` if invalid |
-| Lookup | `Get<Thing>By<Platform><Id>($value)` | the row, or `NULL` |
+- Usernames and handles almost never qualify (they change, and freed ones get
+  taken): store them as extra fields, for searching only. Telegram: the
+  identifier is `TelegramUID`, `TelegramAtUsername` is just an extra field.
+- If the platform needs several values to tell an account apart (fediverse:
+  user + server), the file joins them into one canonical string. The router
+  still sees one value.
+- Some platforms have accounts that can't be identified at all (Minecraft
+  offline-mode servers without an auth plugin: anyone can use any name). Refuse
+  those rather than storing something that identifies nobody.
 
-Examples: `IsDiscordUID()`, `NormalizeDiscordUsername()`,
-`GetOverseenUserByDiscordUID()`.
+## Places
+
+A place is where users are: a Telegram group, a Minecraft server, a Discord
+server. Platforms without places simply don't define the place functions.
+
+## What the file must define
+
+The file starts with `namespace Dwight\<Platform>;`, so every platform uses the
+same function names without clashing:
+
+| Function | Returns |
+|---|---|
+| `NormalizeSocialUID($value)` | the identifier as stored, or `NULL` if not valid |
+| `UserFields()` | `[field=>["column"=>..., "required"=>TRUE/FALSE]]`: the request fields and where they go |
+| `ValidateUserField($field,$value)` | the value as stored, or `NULL` if not valid |
+
+And as needed, the checks (`TRUE`/`FALSE`): `IsSocialUID()`,
+`IsSocialUsername()`, `IsSocialMessageID()`, `IsSocialPlaceID()`,
+`IsSocialChatID()`, plus `NormalizeSocialUsername()` and similar.
+
+`Social` names belong to platform files, `USI` names to the router: don't
+mix them.
 
 ## Rules
 
-- **Functions only, no classes**, and nothing runs when the file is loaded
-  except setting `$<PLATFORM>_PLATFORM`. The file must not print anything.
+- **Functions only, no classes, no SQL**, nothing printed, no top-level
+  variables (the namespace keeps names apart, variables would still be global).
 - **Checks take strings from requests and ints from the DB.** Convert ints to
-  strings first (see `TelegramValue()`), refuse anything else (arrays, NULL).
+  strings first (see `SocialValue()`), refuse anything else (arrays, `NULL`).
 - **Check with a regex, not `is_numeric()`**, which also accepts `1e5`, ` 12`,
   `12.0`, `0x1A`.
 - **Numeric IDs must fit their column and a PHP int.** For `bigint`, up to 18
-  digits always fit; 19 digits fit only up to `9223372036854775807` (see the
-  template). If the platform's IDs don't fit (or aren't numbers at all), use a
-  `varchar` column instead and check the format.
-- **Be strict on IDs, lenient on usernames.** An invalid ID is always a bug or
-  an attack; usernames change rules over time, and refusing a real one is worse
-  than accepting an odd one.
-- **Normalize before saving and before comparing**, so the same account is
-  never stored twice in two spellings (e.g. drop a leading `@`).
-- **Queries**: prepared statements only, through
-  `require "./incls/incls.dbh.php";` like everywhere else.
-- **Never return internal `ID`s to the outside**: lookups may use them
-  internally, but what goes into JSON is the `UUID`.
+  digits always fit; 19 digits fit only up to `9223372036854775807`. If they
+  don't fit (or aren't numbers), use a `varchar` column.
+- **Be strict on identifiers, lenient on usernames.** An invalid identifier is
+  always a bug or an attack; refusing a real username is worse than accepting
+  an odd one.
+- **Normalize before storing and before comparing** (drop a leading `@`,
+  lowercase what's case-insensitive), so one account is never stored twice in
+  two spellings. Inserts and lookups both go through `Normalize...()`, so they
+  always match.
+
+## What the router guarantees
+
+- `identifierColumn` and `columnPrefix` come from `$ROUTED_SOCIALS`, never from
+  the platform file, and are checked to contain only letters and digits.
+- A column from `UserFields()` is written only if it starts with the
+  platform's `columnPrefix` **and** exists in `dwight-overseen-users`. A
+  platform can't touch `UUID`, `Redacted`, `PseudoID`... even by mistake.
+- Every value is bound with a prepared statement.
+
+This keeps platform files *out of* the database by design, but it's not a
+sandbox: any PHP file the API loads could open its own connection. Only add
+platform files you trust.
 
 ## Database columns
 
-Each table has one column per platform for that platform's IDs, named after
-the platform. For Telegram they are:
+One set of columns per platform, named with its prefix. For Telegram:
 
 | Table | Columns |
 |---|---|
-| `dwight-overseen-users` | `TelegramUID` (unique), `TelegramAtUsername` |
+| `dwight-overseen-users` | `TelegramUID` (identifier, unique), `TelegramAtUsername` |
 | `dwight-overseen-groups` | `TelegramID` (unique) |
 | `dwight-offending-messages` | `TelegramID` (message), `TelegramChatID` |
 | `dwight-admins` | `TelegramUID` (unique) |
 | `dwight-bans`, `dwight-mutes`, `dwight-warns` | `TelegramExecutionXcheck` |
 
-A new platform adds the same set, e.g. `DiscordUID`, `DiscordAtUsername`,
-`DiscordID`, `DiscordChatID`, `DiscordExecutionXcheck`. All ID columns are
-`NULL`able: an account or group only has the IDs of the platforms it's on.
-Unique IDs get a `UNIQUE KEY` (`NULL`s don't clash with each other).
+All of them `NULL`able: an account only has the IDs of the platform it's on.
+Use the type that fits the platform (`bigint` for Telegram, `char(36)` for a
+Minecraft UUID, `varchar` for a fediverse actor URI) and a `UNIQUE KEY` on the
+identifier (`NULL`s don't clash with each other).
 
 ## Template
 
-An example for Discord (check its current ID and username rules before using it):
+An example for Minecraft (online-mode accounts only):
 
 ```php
 <?php
-//Discord: everything Dwight needs to handle Discord data on the DB side
-//(checking and normalizing IDs and usernames, lookups, housekeeping).
-//Included by api/index.php. One file per supported platform in socials/.
+namespace Dwight\Minecraft;
+//Minecraft: checks and normalizes Minecraft values for the USI (social-router.php).
+//This file never touches the DB. See support.md.
 
-$DISCORD_PLATFORM="discord";   //value of the `Platform` column for Scope P sanctions
-
-function DiscordValue($value){
+function SocialValue($value){
     //Ints from the DB become strings, anything else that isn't a string is refused
     if(is_int($value)){
         return (string)$value;
@@ -100,33 +145,51 @@ function DiscordValue($value){
     }
     return NULL;
 }
-function IsDiscordUID($value){
-    //Describe the format and where it comes from. Discord IDs ("snowflakes") are
-    //positive and up to 19 digits: the 19-digit ones must still fit in bigint.
-    $value=DiscordValue($value);
-    return $value!==NULL && preg_match('/^[1-9][0-9]{0,18}$/',$value)===1
-        && (strlen($value)<19 || strcmp($value,"9223372036854775807")<=0);
+function IsSocialUID($value){
+    //A Microsoft/Mojang account UUID: version 4. Offline-mode ones are
+    //version 3 (made from the name, anyone can have them): refused.
+    $value=SocialValue($value);
+    return $value!==NULL && preg_match('/^[0-9a-f]{8}-?[0-9a-f]{4}-?4[0-9a-f]{3}-?[89ab][0-9a-f]{3}-?[0-9a-f]{12}$/i',$value)===1;
 }
-function IsDiscordUsername($value){
-    //2-32 characters: lowercase letters, digits, _ and .
-    return is_string($value) && preg_match('/^[A-Za-z0-9_.]{2,32}$/',$value)===1;
-}
-function NormalizeDiscordUsername($value){
-    //The username as stored in the DB. NULL if not valid.
-    if(!IsDiscordUsername($value)){
+function NormalizeSocialUID($value){
+    //Stored lowercase, with dashes
+    if(!IsSocialUID($value)){
         return NULL;
     }
-    return strtolower($value);
+    $hex=strtolower(str_replace("-","",$value));
+    return substr($hex,0,8)."-".substr($hex,8,4)."-".substr($hex,12,4)."-".substr($hex,16,4)."-".substr($hex,20);
+}
+function IsSocialUsername($value){
+    //3-16 characters: letters, digits, _ (names can change: search only)
+    return is_string($value) && preg_match('/^[A-Za-z0-9_]{3,16}$/',$value)===1;
+}
+function UserFields(){
+    return [
+        "uid"=>["column"=>"MinecraftUID","required"=>TRUE],
+        "username"=>["column"=>"MinecraftUsername","required"=>FALSE]
+    ];
+}
+function ValidateUserField($field,$value){
+    switch($field){
+        case "uid":
+            return NormalizeSocialUID($value);
+        case "username":
+            return IsSocialUsername($value) ? $value : NULL;
+    }
+    return NULL;
 }
 ```
 
 ## Checklist
 
 - [ ] Platform name is lowercase and at most 16 characters
-- [ ] File loaded in `api/index.php`
+- [ ] Entry in `$ROUTED_SOCIALS`, with `identifierColumn` and `columnPrefix`
+- [ ] The file starts with its `namespace` and has no SQL
 - [ ] Every check refuses: empty string, spaces, `0`, `-0`, leading zeros,
       `1e5`, `12.0`, arrays, `NULL`, values too long for the column
 - [ ] Every check accepts: real values, and ints as read from the DB
+- [ ] `NormalizeSocialUID()` gives the same result for every spelling of the
+      same account
 - [ ] Columns added to `setup/dwight.sql`, plus an `ALTER TABLE` for existing
       databases
-- [ ] `php -l socials/<platform>.php` passes
+- [ ] `php -l <platform>.php` passes, and `add-overseen-user` works with it

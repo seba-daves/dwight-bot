@@ -166,6 +166,7 @@ function GetPrivileges(){
     return $_SESSION['dwight_privileges'];
 }
 function ACLevaluation($privileges,$required){
+    //Does $privileges reach $required? S (superuser) > A (admin) > M (moderator)
     switch($required){
         case "M":
             if($privileges==="A" || $privileges==="M" || $privileges==="S"){
@@ -185,6 +186,9 @@ function ACLevaluation($privileges,$required){
             }else{
                 return FALSE;
             }
+        default:
+            //Unknown level (a typo?): never grant
+            return FALSE;
     }
 }
 

@@ -102,6 +102,11 @@ mix them.
 - A column from `UserFields()` is written only if it starts with the
   platform's `columnPrefix` **and** exists in `dwight-overseen-users`. A
   platform can't touch `UUID`, `Redacted`, `PseudoID`... even by mistake.
+- No `columnPrefix` may be the start of another platform's (`Mc` and
+  `McBedrock`), and `identifierColumn` must start with the platform's own
+  prefix: otherwise the API refuses to start.
+- The identifier is always stored through `NormalizeSocialUID()`, the same
+  function lookups use, whatever `ValidateUserField()` returns for it.
 - Every value is bound with a prepared statement.
 
 This keeps platform files *out of* the database by design, but it's not a

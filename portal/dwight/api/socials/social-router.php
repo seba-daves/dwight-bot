@@ -14,10 +14,24 @@ $ROUTED_SOCIALS=array(
     )
 );
 
+//Only the files listed above are loaded: a file dropped into socials/ does
+//nothing until someone adds it here. Keep it that way (never load the whole
+//folder): a platform file is code that runs on every request, login included.
 foreach($ROUTED_SOCIALS as $platform=>$social){
     //A typo in a column name must fail here, not end up in a query
     if(!preg_match('/^[A-Za-z0-9]+$/',$social['identifierColumn']) || !preg_match('/^[A-Za-z0-9]+$/',$social['columnPrefix'])){
         throw new Exception("Invalid identifierColumn or columnPrefix for ".$platform);
+    }
+    //The identifier is one of the platform's own columns
+    if(strpos($social['identifierColumn'],$social['columnPrefix'])!==0){
+        throw new Exception("The identifierColumn of ".$platform." must start with its columnPrefix");
+    }
+    //No prefix may be the start of another one ("Mc" and "McBedrock"): the
+    //first platform could otherwise write the second one's columns
+    foreach($ROUTED_SOCIALS as $other=>$otherSocial){
+        if($other!==$platform && strpos($otherSocial['columnPrefix'],$social['columnPrefix'])===0){
+            throw new Exception("The columnPrefix of ".$platform." is the start of ".$other."'s: make them distinct");
+        }
     }
     require_once __DIR__."/".basename($social['handlerFile']);
 }
@@ -103,7 +117,13 @@ function USICompileUserFields($platform,$input){
             }
             continue;
         }
-        $value=$validate($field,$input[$field]);
+        if($definition['column']===$GLOBALS['ROUTED_SOCIALS'][$platform]['identifierColumn']){
+            //The identifier is always stored exactly as lookups search it, so
+            //the same account can't be added twice in two spellings
+            $value=USINormalizeIdentifier($platform,$input[$field]);
+        }else{
+            $value=$validate($field,$input[$field]);
+        }
         if($value===NULL || !USIIsAllowedColumn($platform,$definition['column'])){
             return NULL;
         }

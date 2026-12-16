@@ -1,4 +1,5 @@
 <?php
+namespace Dwight\Telegram;
 //Telegram: everything Dwight needs to handle Telegram data on the DB side
 //(checking and normalizing IDs and usernames, lookups, housekeeping).
 //Included by api/index.php. One file per supported platform in socials/.

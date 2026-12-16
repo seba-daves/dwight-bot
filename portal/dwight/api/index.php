@@ -4,10 +4,6 @@ require "./incls/auth.php";              //sessions and login
 require "./incls/overseen-users.php";    //methods to manage the list of overseen users
 require "./socials/social-router.php";   //the list of supported platforms
 
-foreach($ROUTED_SOCIALS as $platform=>$social){
-    require_once "./socials/".basename($social['handlerFile']);
-}
-
 $action=CheckRequest();
 
 switch ($action){
@@ -52,19 +48,20 @@ switch ($action){
         }
         break;
     case "add-overseen-user":
-        if(isset($_POST['friendlyname']) && trim()$_POST['friendlyname']!="" && isset($_POST['platform'])){
-            $uuid=AddOverseenUser(trim($_POST['friendlyname']));
-            if($uuid!==NULL){
-                SendJSON(["uuid"=>$uuid]);
-            }else{
-                Error(99,"Failed to add the overseen user");
-            }
-
-        }
+        $pseudo=NULL;
         if(isAuthorized()){
             if(ACLevaluation(GetPrivileges(),"M")){
                 if(isset($_POST['ispseudo']) && $_POST['ispseudo']=="1"){
-
+                    if(isset($_POST['pseduouuid']) && $_POST['pseduouuid']!=""){
+                        $pseudo=GetPseudo($_POST['pseduouuid']);
+                        if($pseudo==NULL){
+                            Error(8,"Pseudo user not found");
+                            exit;
+                        }
+                    }else{
+                        Error(7,"Missing pseudo UUID");
+                        exit;
+                    }
                 }
                 echo json_encode(GetOverseenUser($_REQUEST['uuid']));
             }else{
@@ -133,6 +130,13 @@ function Error($error_id, $error_comment=""){
             $httpCode=429;
             $message="Too Many Attempts";
         break;
+        case 7:
+            $httpCode=400;
+            $message="Bad Request";
+        break;
+        case 8:
+            $httpCode=404;
+            $message="Entity Not Found";
         case 99:
             $httpCode=500;
             $message="Server Error";
